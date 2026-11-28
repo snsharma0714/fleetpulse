@@ -186,7 +186,7 @@ it can never be mistaken for the real pipeline.
 
 ```bash
 pip install -r requirements-dev.txt
-pytest -q          # 19 tests: geo, cleaning, idle cost, geofence hysteresis,
+pytest -q          # 20 tests: geo, cleaning, idle cost, geofence hysteresis,
                    # fuel theft, harsh braking, offline, end-to-end scenarios, ingest API
 ```
 
