@@ -90,7 +90,8 @@ def kafka_conf() -> dict:
     password = env("KAFKA_SASL_PASSWORD", "KAFKA_PASSWORD", "SASL_PASSWORD")
     protocol = env("KAFKA_SECURITY_PROTOCOL", "SECURITY_PROTOCOL")
     if username:
-        conf["sasl.mechanism"] = env("KAFKA_SASL_MECHANISM", "SASL_MECHANISM", default="PLAIN")
+        # Condense-managed Kafka supports SCRAM-SHA-512 (not PLAIN) for SASL.
+        conf["sasl.mechanism"] = env("KAFKA_SASL_MECHANISM", "SASL_MECHANISM", default="SCRAM-SHA-512")
         conf["sasl.username"] = username
         conf["sasl.password"] = password or ""
         conf["security.protocol"] = protocol or "SASL_SSL"

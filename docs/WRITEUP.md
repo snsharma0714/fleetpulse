@@ -35,8 +35,8 @@ room dashboard:
    arrival, **no-entry zone violations**, **fuel-theft detection**, harsh
    braking, **ETA vs promised time with early delay warnings**, a transparent
    driver score, and offline detection.
-5. **Routing (prebuilt Split utility + HTTPS output connector):** critical
-   events go straight to the manager's Discord or Slack.
+5. **Routing (prebuilt Split utility, a small notify adapter, and the HTTPS
+   output connector):** critical events go straight to the manager's Discord or Slack.
 6. **Dashboard:** live map with real roads, status-coloured trucks and trails,
    KPI tiles (utilisation, on-time %, idle ₹ with a monthly projection, driver
    score), a live alert feed, and a fleet table with ETA and delay for every
@@ -57,7 +57,7 @@ each fits best: duration rules in the Alert utility, stateful logic in code.
 Python 3.12, confluent-kafka (librdkafka), Docker (one image, three roles via
 `APP_ROLE`), Condense IDE / custom transforms / Alert, Split and HTTPS
 blocks. Dashboard: FastAPI, WebSocket, Leaflet, OpenStreetMap. Road geometry
-from OSRM. Tests: pytest (20 tests, including an end-to-end scenario run).
+from OSRM. Tests: pytest (21 tests, including an end-to-end scenario run).
 
 ## Challenges
 

@@ -37,8 +37,8 @@ invisible in real time:
 
 ![Architecture](docs/architecture.png)
 
-Everything inside the dashed box runs on Condense. Our code runs as one Docker
-image deployed three times with a different `APP_ROLE`:
+Everything inside the dashed box runs on Condense. Our code is one Docker
+image; each custom block selects its job with `APP_ROLE`:
 
 | # | Condense block | Type | Input topic → output topic | What it does |
 |---|---|---|---|---|
@@ -47,10 +47,14 @@ image deployed three times with a different `APP_ROLE`:
 | 3 | **Alert utility: Overspeed** | Prebuilt Condense utility | `vehicle-state` → `alerts` | `speed_kmph > 60` for 10 s, grouped by `device_id` |
 | 4 | **Alert utility: Long idle** | Prebuilt Condense utility | `vehicle-state` → `alerts` | `status = IDLE` for 120 s, grouped by `device_id` |
 | 5 | **Fleet Insights** | Custom transform (our code) | `vehicle-state` → `fleet-events` | Geofences and deliveries, no-entry zone, fuel theft, harsh braking, ETA and delay risk, driver score, offline detection |
-| 6 | **Split utility** | Prebuilt Condense utility | `fleet-events` → `critical-events` / `routine-events` | Routes `severity = critical` events |
-| 7 | **HTTPS output connector** | Prebuilt Condense connector | `critical-events` → webhook | Pushes critical alerts to a Discord / Slack webhook (each event carries `content`/`text` fields for this) |
+| 6 | **Split utility** | Prebuilt Condense utility | `fleet-events` → `critical-events` | Routes `severity = critical` events (profile-based routing) |
+| 7 | **Notify adapter** | Custom transform (our code) | `critical-events` → `webhook-out` | Reshapes each critical event into the exact Discord (`{"content"}`) or Slack (`{"text"}`) webhook body |
+| 8 | **HTTPS output connector** | Prebuilt Condense connector | `webhook-out` → webhook | POSTs critical alerts to the fleet manager's Discord / Slack |
 
-That is 7 blocks, within the 10-connector limit. The **dashboard** (FastAPI +
+That is 8 blocks, within the 10-connector limit. Two Condense applications are
+built from this repo: `fleetpulse-generator` (published as an Input Connector)
+and `fleetpulse-transform` (published as a Transform, deployed three times with
+different `APP_ROLE`s). The **dashboard** (FastAPI +
 WebSocket + Leaflet) runs outside Condense. It consumes `vehicle-state`,
 `fleet-events` and `alerts` from the Condense-managed Kafka cluster and pushes
 a snapshot to browsers every second. It can also receive data from Condense
@@ -147,13 +151,14 @@ Deterministic with `SIM_SEED`. `SIM_SPEEDUP` > 1 fast-forwards (for testing).
 ### On Condense (the real thing)
 
 Follow **[docs/CONDENSE_SETUP.md](docs/CONDENSE_SETUP.md)**. In short:
-1. Create the topics `<team>.raw-telemetry`, `vehicle-state`, `fleet-events`,
-   `alerts`, `critical-events` and `routine-events` in the Kafka portal.
-2. In the Condense IDE, link this repo, then **Build** the root `Dockerfile` and
-   **Publish** it as a custom input connector (generator) and as custom
-   transforms (enrich, insights).
-3. Build the pipeline in the order of the table above, setting `APP_ROLE`
-   and `TEAM_PREFIX` on each custom block.
+1. Create the topics `<team>.raw-telemetry`, `vehicle-state`, `alerts`,
+   `fleet-events`, `critical-events` and `webhook-out` in the Kafka portal, and
+   save the Kafka connection in **Broker Registry**.
+2. In the Condense IDE, create two applications from this repo, then **Build**
+   and **Publish** them: `fleetpulse-generator` (Input Connector) and
+   `fleetpulse-transform` (Transform).
+3. Deploy the 8 blocks in the order of the table above, setting `APP_ROLE`,
+   topics, consumer group and the Kafka settings on each custom block.
 4. Run the dashboard (below) with `DASHBOARD_SOURCE=kafka`.
 
 ### Dashboard
@@ -186,7 +191,7 @@ it can never be mistaken for the real pipeline.
 
 ```bash
 pip install -r requirements-dev.txt
-pytest -q          # 20 tests: geo, cleaning, idle cost, geofence hysteresis,
+pytest -q          # 21 tests: geo, cleaning, idle cost, geofence hysteresis,
                    # fuel theft, harsh braking, offline, end-to-end scenarios, ingest API
 ```
 
@@ -197,11 +202,11 @@ committed. See `.env.example`.
 
 | Variable | Default | Used by | Meaning |
 |---|---|---|---|
-| `APP_ROLE` | `enrich` | Condense apps | `generator`, `enrich` or `insights` |
+| `APP_ROLE` | `enrich` | Condense apps | `generator`, `enrich`, `insights` or `notify` |
 | `TEAM_PREFIX` | `fleetpulse` | all | Prefix for topics and consumer groups (cluster ACL) |
 | `KAFKA_BOOTSTRAP_SERVERS` | (none) | all | Condense Kafka broker list |
 | `KAFKA_SASL_USERNAME` / `KAFKA_SASL_PASSWORD` | (none) | all | Kafka credentials (secret) |
-| `KAFKA_SASL_MECHANISM` | `PLAIN` | all | `PLAIN` / `SCRAM-SHA-256` / `SCRAM-SHA-512` |
+| `KAFKA_SASL_MECHANISM` | `SCRAM-SHA-512` | all | As shown in Condense Broker Registry (`SCRAM-SHA-512` for Condense Kafka) |
 | `KAFKA_SECURITY_PROTOCOL` | `SASL_SSL` if a username is set | all | `SASL_SSL`, `SASL_PLAINTEXT`, `PLAINTEXT` |
 | `KAFKA_EXTRA_CONFIG` | (none) | all | Extra librdkafka settings as JSON |
 | `INPUT_TOPIC` / `OUTPUT_TOPIC` | derived from prefix | Condense apps | Override topic names |
@@ -216,6 +221,7 @@ committed. See `.env.example`.
 | `DELAY_THRESHOLD_MIN` | `5` | insights | Minutes late before `DELAY_RISK` |
 | `OFFLINE_AFTER_S` | `45` | insights, dashboard | Silence before `DEVICE_OFFLINE` |
 | `BUILTIN_DURATION_ALERTS` | `false` | insights | Emit overspeed/long-idle from code instead of the Alert utility |
+| `WEBHOOK_STYLE` | `discord` | notify | `discord`, `slack` or `generic` (pass-through) |
 | `PORT` | `8080` | Condense apps | Health endpoint (`GET /` → role and counters) |
 | `DASHBOARD_SOURCE` | `kafka` | dashboard | `kafka`, `http` or `local` (dev) |
 | `INGEST_TOKEN` | (none) | dashboard | Shared secret for `POST /ingest/...?token=` |
@@ -269,6 +275,7 @@ fleetpulse/            pipeline code (runs on Condense)
   generator.py         synthetic telematics (custom input connector)
   enrich.py            Transform 1: clean & enrich
   insights.py          Transform 2: fleet insights
+  notify.py            optional adapter: critical events -> Discord/Slack webhook body
   kafka_io.py          resilient Kafka consume/produce loops (reconnect + backoff)
   config.py            env-var config with aliases, .env loader
   fleet_data.py        synthetic fleet, depot, hubs, geofences, routes

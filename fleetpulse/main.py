@@ -5,6 +5,8 @@ One Docker image, three roles, chosen with the APP_ROLE env var:
   APP_ROLE=generator  Custom Input Connector: synthetic telemetry -> raw-telemetry
   APP_ROLE=enrich     Custom Transform 1:     raw-telemetry -> vehicle-state
   APP_ROLE=insights   Custom Transform 2:     vehicle-state -> fleet-events
+  APP_ROLE=notify     Optional adapter:       critical-events -> webhook-out
+                      (Discord/Slack body for the HTTPS output connector)
 
 A tiny HTTP health endpoint runs on $PORT (default 8080) so the platform can
 probe the container: GET / returns role and message counters.
@@ -71,8 +73,14 @@ def main() -> None:
         kafka_io.run_transform(Insights(), config.input_topic("vehicle-state"),
                                config.output_topic("fleet-events"),
                                config.env("KAFKA_GROUP_ID", "CONSUMER_GROUP", default=config.group("insights")))
+    elif role == "notify":
+        from .notify import WebhookFormatter
+
+        kafka_io.run_transform(WebhookFormatter(), config.input_topic("critical-events"),
+                               config.output_topic("webhook-out"),
+                               config.env("KAFKA_GROUP_ID", "CONSUMER_GROUP", default=config.group("notify")))
     else:
-        raise SystemExit(f"Unknown APP_ROLE '{role}'. Use generator, enrich or insights.")
+        raise SystemExit(f"Unknown APP_ROLE '{role}'. Use generator, enrich, insights or notify.")
 
 
 if __name__ == "__main__":

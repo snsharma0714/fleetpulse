@@ -42,7 +42,8 @@ pipeline or data generator, list it here.)*
 
 | Tool | What it produced | How we checked it |
 |---|---|---|
-| **Claude Code** (Anthropic, model Claude Opus 5.5) | Most of the code (generator, transforms, Kafka plumbing, dashboard backend and frontend), the tests, the architecture diagram and the documentation, from our design and instructions during the build window | Read and reviewed by the team. 20 automated tests (unit + end-to-end scenario run) pass. Ran the full pipeline locally and inspected outputs and screenshots. Deployed and verified on Condense ourselves |
+| **Claude Code** (Anthropic, model Claude Opus 5.5) | Most of the code (generator, transforms, Kafka plumbing, dashboard backend and frontend), the tests, the architecture diagram and the documentation, from our design and instructions during the build window | Read and reviewed by the team. 21 automated tests (unit + end-to-end scenario run) pass. Ran the full pipeline locally and inspected outputs and screenshots. Deployed and verified on Condense ourselves |
+| **Vapr AI** (Condense's built-in assistant) | Guidance on Condense deployment steps: applications, Broker Registry, Alert/Split utility fields, HTTPS connector options, SASL mechanism | Cross-checked against the Condense docs and by deploying |
 
 No event credentials, other teams' code or personal data were given to any AI tool.
 

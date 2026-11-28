@@ -197,3 +197,14 @@ def test_end_to_end_scenarios_fire():
     assert seen["RESTRICTED_ZONE_ENTRY"] == 1
     assert seen["DELAY_RISK"] >= 1 and seen["HARSH_BRAKING"] >= 2
     assert pipe.enrich.drop_reasons.get("no_gps_fix", 0) > 0
+
+
+# ---------------------------------------------------------------- notify ---
+def test_notify_formats_webhook_bodies():
+    from fleetpulse.notify import WebhookFormatter
+    ev = {"type": "event", "event": "FUEL_THEFT_SUSPECTED", "severity": "critical",
+          "message": "Truck 06: fuel fell", "content": "[CRITICAL] Fuel Theft Suspected | Truck 06: fuel fell"}
+    assert WebhookFormatter("discord").process(ev, T0) == [{"content": ev["content"], "username": "FleetPulse"}]
+    assert WebhookFormatter("slack").process(ev, T0) == [{"text": ev["content"]}]
+    assert WebhookFormatter("generic").process(ev, T0) == [ev]
+    assert WebhookFormatter("discord").process({"type": "vehicle_insight"}, T0) == []
