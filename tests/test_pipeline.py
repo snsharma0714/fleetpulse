@@ -88,6 +88,18 @@ def test_enrich_uses_odometer_not_gps_noise():
     assert out["trip_km"] == pytest.approx(0.15, abs=0.005)
 
 
+def test_enrich_reanchors_after_device_relocation():
+    e = Enricher()
+    e.process(pkt(0, lat=12.99, lon=77.55), T0)
+    far = dict(lat=12.90, lon=77.65)  # ~15 km away one second later
+    assert e.process(pkt(1, **far), T0) == []      # single wild fix dropped
+    assert e.process(pkt(2, **far), T0) == []
+    assert e.process(pkt(3, **far), T0) == []
+    out = e.process(pkt(4, **far), T0)             # consistent -> re-anchored
+    assert out and out[0]["lat"] == 12.90
+    assert e.process(pkt(5, lat=12.9001, lon=77.6501), T0)
+
+
 def test_enrich_registry_join():
     out = Enricher().process(pkt(0), T0)[0]
     assert out["vehicle_name"] == "Truck 01" and out["driver"] == "Ramesh K"

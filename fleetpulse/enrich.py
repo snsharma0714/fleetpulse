@@ -27,6 +27,7 @@ from .fleet_data import VEHICLES_BY_ID
 REGION = (12.70, 13.30, 77.30, 77.95)  # lat_min, lat_max, lon_min, lon_max (Bengaluru)
 MAX_SPEED_KMPH = 160
 MAX_GAP_S = 30  # longer gaps (device offline) are not counted as moving/idle time
+JUMP_REANCHOR_AFTER = 3
 REQUIRED = ("device_id", "ts", "lat", "lon", "speed_kmph")
 
 
@@ -45,6 +46,7 @@ class _VState:
     stopped_s: float = 0.0
     dropped: int = 0
     accepted: int = 0
+    jump_streak: int = 0
 
 
 def classify(ignition: bool, speed_kmph: float) -> str:
@@ -94,8 +96,15 @@ class Enricher:
         step_m = 0.0
         if st.last_lat is not None:
             step_m = geo.haversine_m(st.last_lat, st.last_lon, lat, lon)
-            if dt > 0 and step_m / dt * 3.6 > 200 and step_m > 500:
-                return self._drop(st, "gps_jump")
+            if 0 < dt <= MAX_GAP_S and step_m / dt * 3.6 > 200 and step_m > 500:
+                # A single wild fix is dropped. If the device keeps reporting the
+                # new place (device restarted / was relocated), re-anchor to it.
+                st.jump_streak += 1
+                if st.jump_streak <= JUMP_REANCHOR_AFTER:
+                    return self._drop(st, "gps_jump")
+                step_m = 0.0
+                st.last_odo = None
+        st.jump_streak = 0
 
         # 3. state + totals (time since last packet is credited to the previous status)
         status = classify(ignition, speed)

@@ -312,7 +312,16 @@
     const proto = location.protocol === "https:" ? "wss" : "ws";
     ws = new WebSocket(`${proto}://${location.host}/ws`);
     ws.onopen = () => { retry = 1000; if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } };
-    ws.onmessage = (m) => { app.snap = JSON.parse(m.data); render(); };
+    ws.onmessage = (m) => {
+      app.snap = JSON.parse(m.data);
+      const want = new URLSearchParams(location.search).get("vehicle");  // e.g. ?vehicle=KA51MN3349
+      if (want && !app.autoSelected && app.snap.vehicles.some((v) => v.device_id === want)) {
+        app.autoSelected = true;
+        select(want, true);
+        return;
+      }
+      render();
+    };
     ws.onclose = () => {
       if (!pollTimer) pollTimer = setInterval(poll, 2000);  // fall back to polling meanwhile
       setTimeout(connect, retry);

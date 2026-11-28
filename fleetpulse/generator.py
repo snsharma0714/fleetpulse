@@ -79,6 +79,7 @@ class TruckSim:
         self.offline_until = 0.0
         self.next_offline = t0 + 100
         self.last_packet: dict | None = None
+        self.run_id = f"{int(t0) % 100000:05d}"  # unique trip ids per generator run
         self._place_initial(t0)
 
     # ------------------------------------------------------------ setup ---
@@ -104,7 +105,7 @@ class TruckSim:
         elif self.profile != "violator" and self.v.dest_id != "hsr":
             self.next_stop_at = self.pos_m + self.rng.uniform(1200, 3000)
         self.trip_n = 1
-        self.trip_id = f"{self.v.device_id}-T{self.trip_n:03d}"
+        self.trip_id = f"{self.v.device_id}-{self.run_id}-T{self.trip_n:03d}"
         self.trip_start = t0 - self.pos_m / (PLANNED_KMPH / 3.6)
         self.promised = self.trip_start + length / (PLANNED_KMPH / 3.6)
         if self.pos_m == 0.0:
@@ -117,7 +118,7 @@ class TruckSim:
         self.direction = "return" if self.direction == "outbound" else "outbound"
         self.pos_m = 0.0
         self.trip_n += 1
-        self.trip_id = f"{self.v.device_id}-T{self.trip_n:03d}"
+        self.trip_id = f"{self.v.device_id}-{self.run_id}-T{self.trip_n:03d}"
         self.trip_start = t
         self.promised = t + self.route.length_m / (PLANNED_KMPH / 3.6)
         self.next_stop_at = self.rng.uniform(1200, 3000)
