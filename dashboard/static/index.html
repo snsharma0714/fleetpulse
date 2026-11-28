@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FleetPulse · Live Fleet Control</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" class="logo" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="#16a34a"/><path d="M5 17h5l3-7 4 13 3-8 2 2h5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div>
+        <div class="brand-name">FleetPulse</div>
+        <div class="brand-sub">Live fleet control · Bengaluru</div>
+      </div>
+    </div>
+    <div class="top-meta">
+      <span id="source-badge" class="badge badge-wait"><span class="dot"></span><span id="source-text">Connecting…</span></span>
+      <span class="meta-item"><span class="meta-label">Throughput</span><span id="rate" class="mono">–</span></span>
+      <span class="meta-item"><span class="meta-label">Pipeline latency</span><span id="latency" class="mono">–</span></span>
+      <span class="meta-item"><span class="meta-label">Time</span><span id="clock" class="mono">–</span></span>
+    </div>
+  </header>
+
+  <section class="kpis" id="kpis">
+    <div class="kpi"><div class="kpi-label">Vehicles online</div><div class="kpi-value" id="k-online">–</div><div class="kpi-sub" id="k-status">&nbsp;</div><div class="statusbar" id="k-statusbar"></div></div>
+    <div class="kpi"><div class="kpi-label">Fleet utilisation</div><div class="kpi-value" id="k-util">–</div><div class="kpi-sub">time moving vs. tracked</div></div>
+    <div class="kpi kpi-hero"><div class="kpi-label">Fuel burned idling (live)</div><div class="kpi-value" id="k-idle">–</div><div class="kpi-sub" id="k-idle-sub">&nbsp;</div></div>
+    <div class="kpi"><div class="kpi-label">On-time deliveries</div><div class="kpi-value" id="k-ontime">–</div><div class="kpi-sub" id="k-ontime-sub">&nbsp;</div></div>
+    <div class="kpi"><div class="kpi-label">Avg driver score</div><div class="kpi-value" id="k-score">–</div><div class="kpi-sub">harsh braking, speeding, idling</div></div>
+    <div class="kpi"><div class="kpi-label">Alerts · last 15 min</div><div class="kpi-value" id="k-alerts">–</div><div class="kpi-sub" id="k-alerts-sub">&nbsp;</div></div>
+    <div class="kpi"><div class="kpi-label">Bad packets filtered</div><div class="kpi-value" id="k-dropped">–</div><div class="kpi-sub">no GPS fix, duplicates</div></div>
+  </section>
+
+  <main class="main">
+    <div class="map-wrap">
+      <div id="map"></div>
+      <div class="legend">
+        <span><i class="lg lg-moving"></i>Moving</span>
+        <span><i class="lg lg-idle"></i>Idle (engine on)</span>
+        <span><i class="lg lg-stopped"></i>Stopped</span>
+        <span><i class="lg lg-offline"></i>Offline</span>
+        <span><i class="lg lg-zone"></i>No-entry zone</span>
+      </div>
+    </div>
+    <aside class="side">
+      <div id="selected" class="card selected hidden"></div>
+      <div class="card feed">
+        <div class="feed-head">
+          <h2>Live alerts</h2>
+          <div class="chips" id="chips">
+            <button data-f="all" class="chip on">All</button>
+            <button data-f="critical" class="chip">Critical</button>
+            <button data-f="high" class="chip">High</button>
+            <button data-f="ops" class="chip">Ops</button>
+          </div>
+        </div>
+        <ol id="feed" class="feed-list"><li class="empty">Waiting for events from the pipeline…</li></ol>
+      </div>
+    </aside>
+  </main>
+
+  <section class="card table-card">
+    <div class="table-head"><h2>Fleet</h2><span class="hint">Click a vehicle to follow it</span></div>
+    <div class="table-scroll">
+      <table class="fleet">
+        <thead><tr>
+          <th>Vehicle</th><th>Driver</th><th>Status</th><th class="num">Speed</th><th>Fuel</th>
+          <th>Trip &amp; ETA</th><th class="num">Idle cost</th><th class="num">Utilisation</th><th class="num">Score</th><th class="num">Alerts</th>
+        </tr></thead>
+        <tbody id="rows"><tr><td colspan="10" class="empty">No vehicles yet</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <footer class="foot">Synthetic demo data · Streaming pipeline on Condense · Map data © OpenStreetMap contributors</footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
