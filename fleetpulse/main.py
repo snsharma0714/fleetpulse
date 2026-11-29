@@ -25,7 +25,7 @@ log = logging.getLogger("fleetpulse")
 
 
 def _start_health_server(role: str) -> None:
-    port = config.env_int("PORT", "HEALTH_PORT", default=8080)
+    port = config.env_int("PORT", "portNumber", "PORT_NUMBER", "HEALTH_PORT", default=8080)
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):  # noqa: N802
