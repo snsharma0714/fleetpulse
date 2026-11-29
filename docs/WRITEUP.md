@@ -57,7 +57,7 @@ each fits best: duration rules in the Alert utility, stateful logic in code.
 Python 3.12, confluent-kafka (librdkafka), Docker (one image, three roles via
 `APP_ROLE`), Condense IDE / custom transforms / Alert, Split and HTTPS
 blocks. Dashboard: FastAPI, WebSocket, Leaflet, OpenStreetMap. Road geometry
-from OSRM. Tests: pytest (21 tests, including an end-to-end scenario run).
+from OSRM. Tests: pytest (22 tests, including an end-to-end scenario run).
 
 ## Challenges
 

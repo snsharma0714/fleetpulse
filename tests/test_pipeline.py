@@ -208,3 +208,20 @@ def test_notify_formats_webhook_bodies():
     assert WebhookFormatter("slack").process(ev, T0) == [{"text": ev["content"]}]
     assert WebhookFormatter("generic").process(ev, T0) == [ev]
     assert WebhookFormatter("discord").process({"type": "vehicle_insight"}, T0) == []
+
+
+def test_notify_accepts_split_outputs_and_filters_severity():
+    import json as _json
+    from fleetpulse.notify import WebhookFormatter
+    ev = {"type": "event", "event": "FUEL_THEFT_SUSPECTED", "severity": "critical",
+          "message": "Truck 06: fuel fell", "content": "[CRITICAL] Fuel Theft Suspected | Truck 06: fuel fell"}
+    want = [{"content": ev["content"], "username": "FleetPulse"}]
+    fmt = WebhookFormatter("discord")
+    assert fmt.process({"value": ev}, T0) == want                      # wrapped
+    assert fmt.process({"data": _json.dumps(ev)}, T0) == want          # wrapped as a JSON string
+    assert fmt.process({"content": "custom text"}, T0)[0]["content"] == "custom text"  # Split custom JSON
+    assert fmt.process({"foo": 1}, T0) == []                           # nothing readable
+    routine = {**ev, "severity": "info", "content": "[INFO] Geofence Enter | Truck 01"}
+    assert fmt.process(routine, T0) == []                              # reading fleet-events directly
+    assert WebhookFormatter("discord", severities="critical,high").process({**ev, "severity": "high"}, T0)
+    assert WebhookFormatter("discord", severities="all").process(routine, T0)

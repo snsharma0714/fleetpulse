@@ -191,7 +191,7 @@ it can never be mistaken for the real pipeline.
 
 ```bash
 pip install -r requirements-dev.txt
-pytest -q          # 21 tests: geo, cleaning, idle cost, geofence hysteresis,
+pytest -q          # 22 tests: geo, cleaning, idle cost, geofence hysteresis,
                    # fuel theft, harsh braking, offline, end-to-end scenarios, ingest API
 ```
 
@@ -222,6 +222,7 @@ committed. See `.env.example`.
 | `OFFLINE_AFTER_S` | `45` | insights, dashboard | Silence before `DEVICE_OFFLINE` |
 | `BUILTIN_DURATION_ALERTS` | `false` | insights | Emit overspeed/long-idle from code instead of the Alert utility |
 | `WEBHOOK_STYLE` | `discord` | notify | `discord`, `slack` or `generic` (pass-through) |
+| `NOTIFY_SEVERITIES` | `critical` | notify | Severities to forward (`critical,high`, `all`). Lets notify read `fleet-events` directly if Split is not used |
 | `PORT` | `8080` | Condense apps | Health endpoint (`GET /` → role and counters) |
 | `DASHBOARD_SOURCE` | `kafka` | dashboard | `kafka`, `http` or `local` (dev) |
 | `INGEST_TOKEN` | (none) | dashboard | Shared secret for `POST /ingest/...?token=` |

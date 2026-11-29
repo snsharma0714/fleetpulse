@@ -2,7 +2,9 @@
 
 Step-by-step guide to running the FleetPulse pipeline in your Configure 2026
 Condense workspace. Steps were checked against Condense's own assistant
-(Vapr AI) and the Condense docs. Expect about 60 minutes the first time.
+(Vapr AI), the Condense docs and Zeliot's official video guide (YouTube
+playlist "Video Guide - Condense Core & Condense Console"). Expect about 60
+minutes the first time.
 
 > **Secrets rule:** never put passwords, tokens or the Kafka login in code, the
 > README, the Dockerfile, Discord, screenshots or any AI tool (Vapr AI
@@ -25,7 +27,9 @@ shortened one. Topic names can't contain spaces or `< >`.
 
 ## 1. Create the Kafka topics
 
-**Kafka → Topics → Create Topic** for each (1–3 partitions, short retention like 24 h):
+**Manage → Manage Kafka → Kafka topics → Create topic** for each: topic name,
+replication factor (keep the default), 1–3 partitions, short retention (e.g. 1 day).
+Leave "advanced configuration" off.
 
 | Topic | Written by | Read by |
 |---|---|---|
@@ -59,19 +63,49 @@ Both transforms share the second app (deployed twice with different ENVs).
 
 For each:
 
-1. **Applications → Create Application → Version Control → GitHub** →
+1. **Pipelines → Applications → Create Application → GitHub** →
    repository `snsharma0714/fleetpulse`, branch `main`.
-2. Name as above (lowercase only), **Publish as a custom** = type above, then Expiry, Version (`v1`), About → **Develop Application**.
-3. In the IDE: **Build Application** → Docker image name (`fleetpulse-generator` / `fleetpulse-transform`), tag `v1` → watch **Build Logs** until it's green.
-4. **Publish Application** → confirm the type and version → Publish.
+2. Name as above (lowercase only), type as above, Expiry (days the app may stay
+   undeployed; default 3), Version (`v1`), About → **Develop Application**.
+3. **Declare the ENVs (important).** In the IDE's **CONFIGURED ENVs** panel,
+   add one entry per variable below (**+** → ENV name, title/label, type,
+   placeholder, description → Save; click an entry to mark it required).
+   The deployment form shows **only the ENVs declared here**. If they're
+   missing, there's nowhere to type the Kafka settings and the block crash-loops.
+   Here you only declare *names*. Values, including the password, are typed
+   later in each block's deployment form. Leave the built-in `title` ENV as it is.
+4. **Build Application** → Docker image name (`fleetpulse-generator` /
+   `fleetpulse-transform`), tag `v1` → watch the build logs until it succeeds.
+5. **Publish Application** → About, Docker image (same name), Version (`v1`),
+   **Publish as** = type above → Publish.
 
-> **Don't put the Kafka password in the IDE's application ENVs panel if
-> committing there writes to the GitHub repo.** Use the per-block deployment
-> ENV fields (step 4) for secrets. After any "Commit" from the Condense IDE,
-> check GitHub that no `.env` or config file with secrets appeared. The repo
-> becomes public.
+**ENVs to declare.** The ENV name must match exactly. Type is String unless
+the dropdown offers something better: a password/secret type for the
+password, a topic picker for topics.
 
-> Drafts with no activity for 3 hours are deleted. Publish promptly.
+| ENV name | Label | Required | Placeholder | Generator app | Transform app |
+|---|---|---|---|---|---|
+| `APP_ROLE` | Role | yes | `generator` / `enrich` / `insights` / `notify` | ✓ | ✓ |
+| `TEAM_PREFIX` | Team prefix | yes | your assigned prefix | ✓ | ✓ |
+| `KAFKA_BOOTSTRAP_SERVERS` | Kafka bootstrap servers | yes | `host:port` | ✓ | ✓ |
+| `KAFKA_SASL_USERNAME` | Kafka username | yes | | ✓ | ✓ |
+| `KAFKA_SASL_PASSWORD` | Kafka password | yes | | ✓ | ✓ |
+| `KAFKA_SASL_MECHANISM` | SASL mechanism | no | `SCRAM-SHA-512` | ✓ | ✓ |
+| `KAFKA_SECURITY_PROTOCOL` | Security protocol | no | `SASL_SSL` | ✓ | ✓ |
+| `OUTPUT_TOPIC` | Output topic | yes | `<team>.raw-telemetry` | ✓ | ✓ |
+| `INPUT_TOPIC` | Input topic | yes | `<team>.vehicle-state` | | ✓ |
+| `KAFKA_GROUP_ID` | Consumer group | yes | `<team>.cg-enrich` | | ✓ |
+| `WEBHOOK_STYLE` | Webhook style (notify) | no | `discord` | | ✓ |
+| `NOTIFY_SEVERITIES` | Notify severities (notify) | no | `critical` | | ✓ |
+
+Blank optional fields fall back to the defaults in the code.
+
+> **Changing ENVs later costs a rebuild.** Edit the application → new
+> Version (`v2`) → Develop Application → change ENVs → Build (tag `v2`) →
+> Publish. So declare them all before the first build.
+
+> After any "Commit" from the Condense IDE, check GitHub that no `.env` or
+> config file with secrets appeared. The repo is public.
 
 ## 4. Deploy the pipeline (8 blocks, limit 10)
 
@@ -86,10 +120,21 @@ KAFKA_SASL_MECHANISM    = SCRAM-SHA-512           (or what Broker Registry shows
 KAFKA_SECURITY_PROTOCOL = SASL_SSL
 ```
 
-`PORT` isn't needed (the health endpoint is optional).
+`PORT` isn't needed (the health endpoint is optional). Fill the built-in
+`title` with the block name (e.g. `Clean & Enrich`). Resource allocation can be
+left to Condense.
+
+Where published apps appear: input connectors under **Pipelines → Connectors**
+(filter **Custom**), transforms under **Pipelines → Transforms** (filter
+**Custom**). You can also use the **+** button on the pipeline canvas →
+Add connector / Add transform.
+
+> The block's detail panel on the pipeline canvas can **reveal ENV values,
+> including the password**. Never screenshot or record that panel with the
+> password visible.
 
 ### Block 1: Generator (custom input connector)
-**Connectors → Custom → `fleetpulse-generator` → role Input** → ENVs: common +
+**Pipelines → Connectors → Custom → `fleetpulse-generator`** → ENVs: common +
 ```
 APP_ROLE=generator
 OUTPUT_TOPIC=<team>.raw-telemetry
@@ -107,9 +152,12 @@ KAFKA_GROUP_ID=<team>.cg-enrich
 **Deploy.** Check: `vehicle-state` messages contain `"type":"vehicle_state"`, `status`, `idle_cost_inr`.
 
 ### Block 3: Alert utility, Overspeed
-**Add Transform → Utilities → Alerts** → Utility Name `Overspeed`, source
+Deploy this once Block 2 is running, so the utility can **read the JSON from
+the topic** and fill in the field names and types.
+**Pipelines → Transforms → Alert** → read JSON from topic `<team>.vehicle-state`
+(or paste one `vehicle-state` message) → Utility Name `Overspeed`, input
 `<team>.vehicle-state`, output `<team>.alerts`, Group By `device_id`, rule
-`speed_kmph` (Float) **>** `60`, Duration **10 s** → Save & Deploy.
+`speed_kmph` (Float) **>** `60`, Duration **10 s** → Deploy.
 
 ### Block 4: Alert utility, Long idle
 Same, with Utility Name `Long idle`, rule `status` (String) **=** `IDLE`, Duration **120 s**, output `<team>.alerts`.
@@ -128,12 +176,28 @@ KAFKA_GROUP_ID=<team>.cg-insights
 ```
 
 ### Block 6: Split utility
-**Add Transform → Utilities → Split** → source `<team>.fleet-events` (let it
-detect the schema, or upload a sample `fleet-events` JSON) →
-- Profile **critical** → destination `<team>.critical-events` → rule `severity` (String) = `critical`
-- Profile **routine** (optional, only if the form requires a second profile) → destination
-  `<team>.routine-events` → rule `severity` (String) **matches** `.*`
-- Strategy: **First Match Only**, with *critical* listed first → check the rule preview → Deploy.
+**Pipelines → Transforms → Split** → read JSON from topic `<team>.fleet-events`
+(or paste a sample event, see below) → check the detected key types →
+- Utility name `Severity router`, input `<team>.fleet-events`
+- **Primary output topic** `<team>.critical-events`, **secondary output topic** `<team>.routine-events`
+- **Build a rule:** `severity` (String) **equals** `critical`. Matches go to primary, the rest to secondary.
+- **Primary / secondary custom JSON:** the video doesn't explain this field.
+  Before deploying, ask Vapr AI whether it replaces the message body and how
+  to pass the original event through unchanged. Then click **Validate JSON** for both → **Deploy utility**.
+- *If your form shows **profiles** instead (newer UI):* profile **critical** →
+  `<team>.critical-events`, rule `severity` = `critical`. Optional profile
+  **routine** → `<team>.routine-events`. Strategy **First Match Only**, critical first.
+
+Check it: click the Split block on the canvas → **Logs** → set an interval →
+play. Critical events should go to the primary topic. If `critical-events`
+doesn't contain the original event, the notify adapter still accepts wrapped
+messages and `{"content": "..."}` custom JSON. If that fails too, point Block 7
+at `<team>.fleet-events` instead. It forwards only `critical` events by itself.
+
+Sample event for pasting:
+```json
+{"type":"event","event":"FUEL_THEFT_SUSPECTED","severity":"critical","device_id":"KA51MN3349","vehicle_name":"Truck 06","driver":"Ravi Kumar","ts":1764400095000,"lat":13.029759,"lon":77.538624,"message":"Truck 06: fuel fell 6.3% while parked (engine off)","details":{"drop_pct":6.3,"litres":10.1},"source":"fleet-insights","t_insight":1764400094000,"content":"[CRITICAL] Fuel Theft Suspected | Truck 06: fuel fell 6.3% while parked (engine off)","text":"[CRITICAL] Fuel Theft Suspected | Truck 06: fuel fell 6.3% while parked (engine off)"}
+```
 
 ### Block 7: Notify adapter (custom transform)
 Reshapes critical events into the body Discord or Slack expects (the HTTPS
@@ -144,6 +208,7 @@ INPUT_TOPIC=<team>.critical-events
 OUTPUT_TOPIC=<team>.webhook-out
 KAFKA_GROUP_ID=<team>.cg-notify
 WEBHOOK_STYLE=discord          (or slack)
+NOTIFY_SEVERITIES=critical     (optional; e.g. critical,high or all)
 ```
 Output messages look like `{"content":"[CRITICAL] Fuel Theft Suspected | Truck 06: …","username":"FleetPulse"}`.
 
@@ -192,6 +257,13 @@ The dashboard uses consumer group `<team>.cg-dashboard`.
 
 ## 6. Verify end to end
 
+Where to look:
+- **Topic contents:** Manage → Manage Kafka → Kafka topics → topic → **Messages** → partition, offset, number of messages, format JSON → **Fetch messages**.
+- **A block's output and errors:** click the block on the pipeline canvas → **Logs** (set an interval, press play). The card's status icon shows running vs. problem. The detail panel shows CPU and memory.
+- **Consumer lag:** Manage Kafka → **Consumer groups** → your `<team>.cg-*` groups.
+- **Cluster throughput (good for the video):** Monitor → **View dashboard** (Grafana. The login is shown on the page).
+
+Checklist:
 - [ ] Messages on `raw-telemetry`, `vehicle-state`, `alerts`, `fleet-events`, `critical-events`, `webhook-out`.
 - [ ] Dashboard badge is green, throughput is about 12–30 msg/s, latency is shown.
 - [ ] Within about 3 minutes of (re)starting the generator: Delivered (Truck 08), harsh braking (02/09),
@@ -204,6 +276,7 @@ The dashboard uses consumer group `<team>.cg-dashboard`.
 
 | Symptom | Fix |
 |---|---|
+| Deployment form has no Kafka fields (only `title`) | The ENVs weren't declared in the IDE. Edit the application → new version → declare them (step 3) → Build → Publish. |
 | Build fails on `pip install` | Check the build log. The image only needs `confluent-kafka` (wheels exist for `python:3.12-slim`). |
 | Block restarts, log says "bootstrap servers not set" | `KAFKA_BOOTSTRAP_SERVERS` is missing from that block's ENVs. |
 | `SASL authentication failed` | Mechanism or protocol mismatch. Use exactly what Broker Registry shows (`SCRAM-SHA-512` + `SASL_SSL` expected). |
@@ -212,7 +285,9 @@ The dashboard uses consumer group `<team>.cg-dashboard`.
 | No Condense Alert entries on the dashboard | Check the field names and types in the Alert rule match the `vehicle-state` JSON (`speed_kmph` Float, `status` String). |
 | Dashboard says "Waiting for Condense pipeline…" | Check `.env`, run `scripts\kafka_check.py`, or use Plan B. |
 
-Ask in `#condense-help` with your team ID, block name, the error text and the time it happened. No passwords.
+Ask in `#condense-help` with your team ID, block name, the error text and the
+time it happened. No passwords. You can also raise a ticket from the support
+widget at the bottom right of Condense.
 
 ## Optional: the prebuilt Data Simulator
 
