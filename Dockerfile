@@ -6,7 +6,7 @@ FROM python:3.12-slim
 WORKDIR /app
 
 COPY requirements-pipeline.txt .
-RUN pip install --no-cache-dir -r requirements-pipeline.txt
+RUN pip install --no-cache-dir --retries 10 --timeout 60 -r requirements-pipeline.txt
 
 COPY fleetpulse ./fleetpulse
 COPY data ./data
